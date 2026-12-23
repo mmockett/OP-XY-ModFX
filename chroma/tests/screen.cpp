@@ -66,6 +66,40 @@ int main() {
     static const unsigned kCounts[4] = {6, 6, 6, 8};
     int base[8] = {38, 45, 64, 64, 64, 38, 90, 0};
     unsigned checked = 0;
+    // Shift replaces only the selected row. Preserve the other row and its values.
+    for (unsigned page = 0; page < 2; ++page) {
+        const int values[8] = {0, 12, 127, 64, 64, 38, 90, 127};
+        const unsigned choices[4] = {2, 1, 3, 5};
+        auto input = input_for(values, choices, 0);
+        for (unsigned i = 0; i < 4; ++i) {
+            input.shown[i] = static_cast<opxy::u8>(page * 4 + i);
+            input.parameters[i] = input.slots[page * 4 + i];
+        }
+        chroma::display_reset(state);
+        chroma::display(state, opxy::EffectScreenInput{input, false, {}, {}, {}}, frame);
+        const char* normal[] = {"00", "09", "99", "50"};
+        for (unsigned i = 0; i < 4; ++i) {
+            if (std::strcmp(frame.texts[page * 8 + 4 + i].chars, normal[i])) {
+                std::puts("FAIL wrong two-digit amount");
+                return 1;
+            }
+        }
+        last = frame;
+        input.shift = 1;
+        chroma::display(state, opxy::EffectScreenInput{input, false, {}, {}, {}}, frame);
+        const char* titles[] = {"character", "movement", "diffuse", "texture"};
+        const char* effects[] = {"fuzz", "twin", "slice", "worn"};
+        for (unsigned i = 0; i < 4; ++i) {
+            if (std::strcmp(frame.texts[i].chars, titles[i]) ||
+                std::strcmp(frame.texts[i + 4].chars, effects[i]) ||
+                std::strcmp(frame.header[i], effects[i]) ||
+                std::strcmp(frame.texts[i + 8].chars, last.texts[i + 8].chars) ||
+                std::strcmp(frame.texts[i + 12].chars, last.texts[i + 12].chars)) {
+                std::printf("FAIL Shift captions changed on page %u.\n", page + 1);
+                return 1;
+            }
+        }
+    }
     // Every control's every value, on each effect in turn.
     for (unsigned module = 0; module < 4; ++module)
         for (unsigned effect = 0; effect < kCounts[module]; ++effect)
@@ -81,7 +115,7 @@ int main() {
                     std::memset(&frame, 0, sizeof(frame));
                     chroma::display_reset(state);
                     opxy::draw::Input input = input_for(values, choices, value & 1);
-                    for (int k = 0; k < 4; ++k) chroma::display(state, input, frame);
+                    for (int k = 0; k < 4; ++k) chroma::display(state, opxy::EffectScreenInput{input, false, {}, {}, {}}, frame);
                     ++checked;
                     if (!frame_ok()) {
                         std::printf("FAIL an invalid frame: module %u effect %u control %d value %d\n", module, effect, control, value);
@@ -98,12 +132,12 @@ int main() {
             values[control] = value - 8;
             opxy::draw::Input input = input_for(values, choices, 0);
             chroma::display_reset(state);
-            for (int k = 0; k < 60; ++k) chroma::display(state, input, frame);
+            for (int k = 0; k < 60; ++k) chroma::display(state, opxy::EffectScreenInput{input, false, {}, {}, {}}, frame);
             std::memcpy(&last, &frame, sizeof(frame));
             values[control] = value;
             input = input_for(values, choices, 0);
             chroma::display_reset(state);
-            for (int k = 0; k < 60; ++k) chroma::display(state, input, frame);
+            for (int k = 0; k < 60; ++k) chroma::display(state, opxy::EffectScreenInput{input, false, {}, {}, {}}, frame);
             if (!changed()) ++dead;
         }
         if (dead > 1) {
@@ -120,11 +154,11 @@ int main() {
             const unsigned choices[4] = {2, m, d, 5};
             opxy::draw::Input input = input_for(values, choices, 0);
             chroma::display_reset(state);
-            for (int k = 0; k < 40; ++k) chroma::display(state, input, frame);
+            for (int k = 0; k < 40; ++k) chroma::display(state, opxy::EffectScreenInput{input, false, {}, {}, {}}, frame);
             unsigned total = 0, peak = 0;
             for (int k = 0; k < 600; ++k) {
                 std::memcpy(&last, &frame, sizeof(frame));
-                chroma::display(state, input, frame);
+                chroma::display(state, opxy::EffectScreenInput{input, false, {}, {}, {}}, frame);
                 const unsigned n = changed();
                 total += n;
                 if (n > peak) peak = n;

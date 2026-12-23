@@ -86,7 +86,7 @@ char* number(char* out, i32 n, const char* unit_text, bool tenths = false) {
 
 // The header's captions for the eight controls: amounts 0..100, LFO 1's rate
 // in hertz, the echo's time and the tank's tone signed.
-void captions(char (&values)[8][header_capacity], const i32 (&slots)[8]) {
+void captions(char (&values)[8][header_capacity], opxy::core::Span<const i32> slots) {
     static const u32 kAmounts[5] = {kDust, kPhase, kEcho, kSpringAmount, kTape2Level};
     for (u32 i : kAmounts) header_amount(values[i], header_capacity, slots[i]);
     const i32 rate = clamp(slots[kRate], 0, 0x7fffffff) >> 16, time = clamp(slots[kTime], 0, 0x7fffffff) >> 16;
@@ -122,25 +122,25 @@ void display_reset(DisplayState& state) {
     state.header.reset();
 }
 
-void display(DisplayState& state, const Input& input, Frame& frame) {
+void display(DisplayState& state, const opxy::EffectScreenInput& input, Frame& frame) {
     // Each control as Q15, eased: a turn settles within about 0.15 s.
-    const i32 rate = input.reduced_motion || !state.ready ? unit : clamp(input.elapsed * 24, 0, unit);
+    const i32 rate = input.reducedMotion() || !state.ready ? unit : clamp(input.elapsed() * 24, 0, unit);
     for (u32 i = 0; i < 8; ++i) {
-        const i32 target = clamp(input.slots[i], 0, 0x7fffffff) >> 16;
+        const i32 target = clamp(input.slots()[i], 0, 0x7fffffff) >> 16;
         const i32 step = (target - state.shown[i]) * rate >> 10;
         state.shown[i] = step ? state.shown[i] + step : target;
     }
     const i32* v = state.shown;
     // The LFOs, as the effect runs them: LFO 2 10/3 times LFO 1's rate.
-    if (!input.reduced_motion) {
+    if (!input.reducedMotion()) {
         const u32 hz = static_cast<u32>(curve(kLfoHz, v[kRate]));
-        const u32 step = hz * static_cast<u32>(clamp(input.elapsed, 0, 102)) << 12;
+        const u32 step = hz * static_cast<u32>(clamp(input.elapsed(), 0, 102)) << 12;
         state.lfo1 += step;
         state.lfo2 += step / 3 * 10;
     }
     state.ready = 1;
-    const u32 order = input.choices[0] < 6 ? input.choices[0] : 0, shape = input.choices[1] < 3 ? input.choices[1] : 0;
-    const u32 loop = input.choices[2] & 3, wobble = input.choices[3] & 3;
+    const u32 order = input.choice(0) < 6 ? input.choice(0) : 0, shape = input.choice(1) < 3 ? input.choice(1) : 0;
+    const u32 loop = input.choice(2) & 3, wobble = input.choice(3) & 3;
     const i32 lfo1 = wave(state.lfo1, shape), lfo2 = wave(state.lfo2, shape);
     i32 at[4];  // each section's position
     for (i32 p = 0; p < 4; ++p)
@@ -159,34 +159,34 @@ void display(DisplayState& state, const Input& input, Frame& frame) {
     static const char* const kLoops[4] = {"off", "tape", "lamp", "tank"};
     static const char* const kWobbles[4] = {"off", "time", "tank", "lamp"};
     char values[8][header_capacity];
-    captions(values, input.slots);
+    captions(values, input.slots());
     u32 page = 0;
     for (u32 col = 0; col < 4; ++col)
-        if (input.shown[col] == col + 4) page = 1;
-    if (input.shift) {
+        if (input.shown(col) == col + 4) page = 1;
+    if (input.isShiftHeld()) {
         char (*row)[header_capacity] = values + page * 4;
         copy(row[0], header_capacity, kOrders[order]);
         copy(row[1], header_capacity, kShapes[shape]);
         copy(row[2], header_capacity, kLoops[loop]);
         copy(row[3], header_capacity, kWobbles[wobble]);
     }
-    page_header(state.header, input, frame, kTitles[input.shift ? 1 + page : 0], values, kNodeBars);
+    page_header(state.header, input, frame, kTitles[input.isShiftHeld() ? 1 + page : 0], values, kNodeBars);
 
     // Letters, nameplates and names, which move with the order.
     for (u32 s = 0; s < 4; ++s) {
         const i32 x = bay(at[s]);
-        text(frame, kLetter + s, px(x + 7), px(kTop + 13), input.shift ? unit * 4 / 3 : unit, kLetters[s]);
+        text(frame, kLetter + s, px(x + 7), px(kTop + 13), input.isShiftHeld() ? unit * 4 / 3 : unit, kLetters[s]);
         text(frame, kName + s, px(x + kPlaqueCentre) - kNameWidth[s] / 2, px(kPlaqueBase), unit, kNames[s]);
-        place(frame, kNodePlaques + s, px(x + kPlaqueCentre), px(kPlaqueY), unit, 0, keep);
-        for (u32 r = 0; r < 2; ++r) place(frame, kNodeRivets + 2 * s + r, px(x + kRivetX[r]), px(kPlaqueY), unit, 0, keep);
+        place(frame, kNodePlaques + s, px(x + kPlaqueCentre), px(kPlaqueY), unit, 0, opxy::draw::Paint::keep);
+        for (u32 r = 0; r < 2; ++r) place(frame, kNodeRivets + 2 * s + r, px(x + kRivetX[r]), px(kPlaqueY), unit, 0, opxy::draw::Paint::keep);
     }
 
     // Dust: the tape's wrinkles, and a speck for each eighth of the control.
     const i32 dust_x = bay(at[kD]) + kBayW / 2;
-    place(frame, kNodeHead, px(dust_x), px(kDustY), unit, 0, keep);
-    place(frame, kNodeTape, px(dust_x), px(kDustY), unit, 0, keep);
-    for (u32 k = 0; k < kDustParts; ++k) place(frame, kNodeDust0 + k, px(dust_x), px(kDustY), unit, 0, keep);
-    place(frame, kNodeWearMark, px(dust_x + kWearX) + share(px(kWearW), v[kDust]), px(kDustY + kWearY), unit, 0, keep);
+    place(frame, kNodeHead, px(dust_x), px(kDustY), unit, 0, opxy::draw::Paint::keep);
+    place(frame, kNodeTape, px(dust_x), px(kDustY), unit, 0, opxy::draw::Paint::keep);
+    for (u32 k = 0; k < kDustParts; ++k) place(frame, kNodeDust0 + k, px(dust_x), px(kDustY), unit, 0, opxy::draw::Paint::keep);
+    place(frame, kNodeWearMark, px(dust_x + kWearX) + share(px(kWearW), v[kDust]), px(kDustY + kWearY), unit, 0, opxy::draw::Paint::keep);
     const u32 scuff = 1 + static_cast<u32>(v[kDust] >> 9);
     if (frame.paths[kNodeTape].key != scuff) {
         frame.paths[kNodeTape].key = scuff;
@@ -194,7 +194,7 @@ void display(DisplayState& state, const Input& input, Frame& frame) {
     }
     const i32 specks = (v[kDust] * 8 + 16384) >> 15;
     for (i32 k = 0; k < 8; ++k) {
-        if (k < specks) place(frame, kNodeSpecks + k, px(dust_x) + kSpecks[k][0], px(kDustY) + kSpecks[k][1], unit, 0, keep);
+        if (k < specks) place(frame, kNodeSpecks + k, px(dust_x) + kSpecks[k][0], px(kDustY) + kSpecks[k][1], unit, 0, opxy::draw::Paint::keep);
         else hide(frame, kNodeSpecks + k);
     }
 
@@ -203,12 +203,12 @@ void display(DisplayState& state, const Input& input, Frame& frame) {
     const i32 depth = patched == kP && v[kPhase] < 328 ? 16384 : v[kPhase];
     const i32 light = ((wobble == kWobblePhaser ? lfo2 : lfo1) + 32767) >> 1;  // 0..32767
     const i32 glow = share(depth, 8192 + share(24575, light * light >> 15));
-    for (u32 k = 0; k < kLampParts; ++k) place(frame, kNodeLamp0 + k, px(phase_x), 0, unit, 0, keep);
-    place(frame, kNodeRateMark, px(phase_x + kRateX) + share(px(kRateW), v[kRate]), px(kRateY), unit, 0, keep);
+    for (u32 k = 0; k < kLampParts; ++k) place(frame, kNodeLamp0 + k, px(phase_x), 0, unit, 0, opxy::draw::Paint::keep);
+    place(frame, kNodeRateMark, px(phase_x + kRateX) + share(px(kRateW), v[kRate]), px(kRateY), unit, 0, opxy::draw::Paint::keep);
     place(frame, kNodeGlow, px(phase_x + kLampX), px(kPhaseY), unit, kGlows + static_cast<u32>(clamp(glow * 8 >> 15, 0, 7)),
-          fill_and_stroke);
+          opxy::draw::Paint::fill_and_stroke);
     if (glow > 3277)
-        place(frame, kNodeRays, px(phase_x + kLampX), px(kPhaseY), 614 + share(716, glow), 0, keep);
+        place(frame, kNodeRays, px(phase_x + kLampX), px(kPhaseY), 614 + share(716, glow), 0, opxy::draw::Paint::keep);
     else
         hide(frame, kNodeRays);
 
@@ -217,19 +217,19 @@ void display(DisplayState& state, const Input& input, Frame& frame) {
     const i32 echo_x = bay(at[kE]) + kBayW / 2;
     const bool madness = v[kEcho] > 27853;  // 0.85
     for (u32 k = 0; k < 2; ++k) {
-        place(frame, (madness ? kNodeMadness0 : kNodeLoop0) + k, px(echo_x), px(kEchoY), unit, 0, keep);
+        place(frame, (madness ? kNodeMadness0 : kNodeLoop0) + k, px(echo_x), px(kEchoY), unit, 0, opxy::draw::Paint::keep);
         hide(frame, (madness ? kNodeLoop0 : kNodeMadness0) + k);
     }
-    for (u32 k = 0; k < kEchoParts; ++k) place(frame, kNodeEcho0 + k, px(echo_x), px(kEchoY), unit, 0, keep);
+    for (u32 k = 0; k < kEchoParts; ++k) place(frame, kNodeEcho0 + k, px(echo_x), px(kEchoY), unit, 0, opxy::draw::Paint::keep);
     const i32 rx = kEchoRx + 5, ry = kEchoRy + 5;
-    place(frame, kNodeRecord, px(echo_x) + rx * sine(kRecord + 900), px(kEchoY) + ry * sine(kRecord), unit, 0, keep);
+    place(frame, kNodeRecord, px(echo_x) + rx * sine(kRecord + 900), px(kEchoY) + ry * sine(kRecord), unit, 0, opxy::draw::Paint::keep);
     turn(frame, kNodeRecord, rotation(kRecord));
     const i32 play = kRecord + kTimeStart + share(kTimeSpan, v[kTime]) + (wobble == kWobbleTime ? share(46, lfo2) : 0);
-    place(frame, kNodeArm, px(echo_x), px(kEchoY), unit, 0, keep);
+    place(frame, kNodeArm, px(echo_x), px(kEchoY), unit, 0, opxy::draw::Paint::keep);
     turn(frame, kNodeArm, rotation(play));
     const bool echoing = v[kEcho] > 328;
     place(frame, kNodePlay, px(echo_x) + rx * sine(play + 900), px(kEchoY) + ry * sine(play), unit,
-          echoing ? kBright : kDim, stroke);
+          echoing ? kBright : kDim, opxy::draw::Paint::stroke);
     turn(frame, kNodePlay, rotation(play));
     const i32 feedback = v[kEcho] > 27853 ? 32767 : v[kEcho] * 20 / 17;
     const i32 repeats = echoing ? 1 + ((feedback * 5 + 16384) >> 15) : 0;
@@ -239,20 +239,20 @@ void display(DisplayState& state, const Input& input, Frame& frame) {
             continue;
         }
         const i32 a = play + 241 * (k + 1);
-        place(frame, kNodeRepeats + k, px(echo_x) + kEchoRx * sine(a + 900), px(kEchoY) + kEchoRy * sine(a), unit, 0, keep);
+        place(frame, kNodeRepeats + k, px(echo_x) + kEchoRx * sine(a + 900), px(kEchoY) + kEchoRy * sine(a), unit, 0, opxy::draw::Paint::keep);
         turn(frame, kNodeRepeats + k, rotation(a));
     }
 
     // Spring: the tank, and its springs shaking with the drive, tilted by tone
     // (bass down on the left, treble on the right) and swung by LFO 2.
     const i32 spring_x = bay(at[kS]);
-    for (u32 k = 0; k < kTankParts; ++k) place(frame, kNodeTank0 + k, px(spring_x), 0, unit, 0, keep);
+    for (u32 k = 0; k < kTankParts; ++k) place(frame, kNodeTank0 + k, px(spring_x), 0, unit, 0, opxy::draw::Paint::keep);
     const i32 drive = patched == kS && v[kSpringAmount] < 328 ? 16384 : v[kSpringAmount];
     const i32 tilt = share(px(26), v[kTone] - 16384);
     const i32 swing = wobble == kWobbleSpring ? share(px(4) + share(px(4), drive), lfo2) : 0;
     static const i32 kSway[3] = {574, 1023, -307};  // each spring's share of the swing, Q10
     for (u32 k = 0; k < 3; ++k) {
-        place(frame, k, px(spring_x + kBayW / 2), px(kSpringY[k]), unit, 0, keep);
+        place(frame, k, px(spring_x + kBayW / 2), px(kSpringY[k]), unit, 0, opxy::draw::Paint::keep);
         const i32 bow = swing * kSway[k] >> 10;
         const u32 key = 1 + (static_cast<u32>(drive >> 9) | static_cast<u32>((v[kTone] >> 9) << 6) |
                              static_cast<u32>(((bow >> 7) + 512) & 1023) << 12);
@@ -264,15 +264,15 @@ void display(DisplayState& state, const Input& input, Frame& frame) {
     // LFO 2's mark, in its shape, on the bay it wobbles.
     const i32 marked = wobble == kWobbleTime ? kE : wobble == kWobbleSpring ? kS : wobble == kWobblePhaser ? kP : -1;
     for (u32 k = 0; k < 3; ++k) {
-        if (marked >= 0 && k == shape) place(frame, kNodeSine + k, px(bay(at[marked]) + kMarkX), px(kMarkY), unit, 0, keep);
+        if (marked >= 0 && k == shape) place(frame, kNodeSine + k, px(bay(at[marked]) + kMarkX), px(kMarkY), unit, 0, opxy::draw::Paint::keep);
         else hide(frame, kNodeSine + k);
     }
 
     // The cable: the jumpers between the bays, and one over the bay patched into the loop.
     const i32 skipped = patched >= 0 ? at[patched] : -1;
-    for (u32 j = 0; j < 5; ++j) place(frame, kNodeJumpers + j, 0, 0, unit, 0, keep);
+    for (u32 j = 0; j < 5; ++j) place(frame, kNodeJumpers + j, 0, 0, unit, 0, opxy::draw::Paint::keep);
     for (i32 b = 0; b < 4; ++b) {
-        if (b == skipped) place(frame, kNodeBypasses + b, 0, 0, unit, 0, keep);
+        if (b == skipped) place(frame, kNodeBypasses + b, 0, 0, unit, 0, opxy::draw::Paint::keep);
         else hide(frame, kNodeBypasses + b);
     }
     // The loop cable, from the echo's foot to the patched bay's or tape 2's head.
@@ -282,7 +282,7 @@ void display(DisplayState& state, const Input& input, Frame& frame) {
         for (i32 t = 0; t < 5; ++t) {
             const i32 node = kCable[e][t];
             if (node < 0) continue;
-            if (node == cable) place(frame, static_cast<u32>(node), 0, 0, unit, 0, keep);
+            if (node == cable) place(frame, static_cast<u32>(node), 0, 0, unit, 0, opxy::draw::Paint::keep);
             else hide(frame, static_cast<u32>(node));
         }
 
@@ -291,8 +291,8 @@ void display(DisplayState& state, const Input& input, Frame& frame) {
     const bool looped = loop == kLoopTape;
     const i32 level = looped && v[kTape2Level] <= 328 ? 16384 : v[kTape2Level];
     const i32 head_y = looped ? px(kTape2Y[1]) : px(kTape2Y[0]) + share(px(kTape2Travel), 32767 - level);
-    place(frame, kNodeTape2, px(kTape2X), head_y, unit, 0, keep);
+    place(frame, kNodeTape2, px(kTape2X), head_y, unit, 0, opxy::draw::Paint::keep);
     for (i32 k = 0; k < 2; ++k)
-        place(frame, kNodeTape2Screw0 + static_cast<u32>(k), px(kTape2X - 10 + 20 * k), head_y + px(kTape2H - 2), unit, 0, keep);
+        place(frame, kNodeTape2Screw0 + static_cast<u32>(k), px(kTape2X - 10 + 20 * k), head_y + px(kTape2H - 2), unit, 0, opxy::draw::Paint::keep);
 }
 }

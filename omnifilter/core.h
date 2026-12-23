@@ -1,5 +1,5 @@
 #pragma once
-#include <opxy/audio.hpp>
+#include <opxy/hardware/AudioFormat.hpp>
 
 namespace omnifilter {
 // Omnifilter makes no sound of its own: it never plays on an instrument track.

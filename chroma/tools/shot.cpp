@@ -28,7 +28,7 @@ int main() {
         }
         input.shift = static_cast<opxy::u32>(shift);
         // A few frames on, so the header settles and the prism has swung.
-        for (int k = 0; k < 40; ++k) chroma::display(state, input, frame);
+        for (int k = 0; k < 40; ++k) chroma::display(state, opxy::EffectScreenInput{input, false, {}, {}, {}}, frame);
         std::printf("%s{\"nodes\":[", first ? "" : ",\n");
         first = false;
         for (unsigned n = 0; n < chroma::Frame::node_count; ++n) {

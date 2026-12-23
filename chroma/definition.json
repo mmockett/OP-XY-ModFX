@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "id": "chroma",
   "name": "Chroma",
   "press": "page",
@@ -13,7 +13,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 0,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "movement",
@@ -24,7 +26,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 1,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "diffuse",
@@ -35,7 +39,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 2,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "texture",
@@ -46,7 +52,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 3,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "tilt",
@@ -57,8 +65,10 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent",
-      "control": 0
+      "control": 0,
+      "slot": 4,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "rate",
@@ -69,8 +79,10 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent",
-      "control": 1
+      "control": 1,
+      "slot": 5,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "time",
@@ -81,8 +93,10 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent",
-      "control": 2
+      "control": 2,
+      "slot": 6,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "drift",
@@ -93,8 +107,10 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent",
-      "control": 3
+      "control": 3,
+      "slot": 7,
+      "unit": "none",
+      "caption": "stock00to99"
     }
   ],
   "shift": [
@@ -105,15 +121,35 @@
       "mapping": {
         "kind": "enum",
         "labels": [
-          "warm",
-          "drive",
-          "fuzz",
-          "howl",
-          "swell",
-          "off"
+          {
+            "id": "warm",
+            "label": "warm"
+          },
+          {
+            "id": "drive",
+            "label": "drive"
+          },
+          {
+            "id": "fuzz",
+            "label": "fuzz"
+          },
+          {
+            "id": "howl",
+            "label": "howl"
+          },
+          {
+            "id": "swell",
+            "label": "swell"
+          },
+          {
+            "id": "off",
+            "label": "off"
+          }
         ]
       },
-      "display": "enum"
+      "slot": 0,
+      "unit": "none",
+      "caption": "enumLabel"
     },
     {
       "id": "movement_fx",
@@ -122,15 +158,35 @@
       "mapping": {
         "kind": "enum",
         "labels": [
-          "vibe",
-          "twin",
-          "swirl",
-          "trem",
-          "pitch",
-          "off"
+          {
+            "id": "vibe",
+            "label": "vibe"
+          },
+          {
+            "id": "twin",
+            "label": "twin"
+          },
+          {
+            "id": "swirl",
+            "label": "swirl"
+          },
+          {
+            "id": "trem",
+            "label": "trem"
+          },
+          {
+            "id": "pitch",
+            "label": "pitch"
+          },
+          {
+            "id": "off",
+            "label": "off"
+          }
         ]
       },
-      "display": "enum"
+      "slot": 1,
+      "unit": "none",
+      "caption": "enumLabel"
     },
     {
       "id": "diffuse_fx",
@@ -139,15 +195,35 @@
       "mapping": {
         "kind": "enum",
         "labels": [
-          "cloud",
-          "dusk",
-          "tape",
-          "slice",
-          "back",
-          "off"
+          {
+            "id": "cloud",
+            "label": "cloud"
+          },
+          {
+            "id": "dusk",
+            "label": "dusk"
+          },
+          {
+            "id": "tape",
+            "label": "tape"
+          },
+          {
+            "id": "slice",
+            "label": "slice"
+          },
+          {
+            "id": "back",
+            "label": "back"
+          },
+          {
+            "id": "off",
+            "label": "off"
+          }
         ]
       },
-      "display": "enum"
+      "slot": 2,
+      "unit": "none",
+      "caption": "enumLabel"
     },
     {
       "id": "texture_fx",
@@ -156,17 +232,43 @@
       "mapping": {
         "kind": "enum",
         "labels": [
-          "tilt",
-          "low",
-          "high",
-          "press",
-          "cass",
-          "worn",
-          "radio",
-          "off"
+          {
+            "id": "tilt",
+            "label": "tilt"
+          },
+          {
+            "id": "low",
+            "label": "low"
+          },
+          {
+            "id": "high",
+            "label": "high"
+          },
+          {
+            "id": "press",
+            "label": "press"
+          },
+          {
+            "id": "cass",
+            "label": "cass"
+          },
+          {
+            "id": "worn",
+            "label": "worn"
+          },
+          {
+            "id": "radio",
+            "label": "radio"
+          },
+          {
+            "id": "off",
+            "label": "off"
+          }
         ]
       },
-      "display": "enum"
+      "slot": 3,
+      "unit": "none",
+      "caption": "enumLabel"
     }
   ],
   "presets": {
@@ -253,5 +355,101 @@
       "texts": 16,
       "palette": 8
     }
+  },
+  "savedOrder": {
+    "parameters": [
+      [
+        "character",
+        false,
+        []
+      ],
+      [
+        "movement",
+        false,
+        []
+      ],
+      [
+        "diffuse",
+        false,
+        []
+      ],
+      [
+        "texture",
+        false,
+        []
+      ],
+      [
+        "tilt",
+        false,
+        []
+      ],
+      [
+        "rate",
+        false,
+        []
+      ],
+      [
+        "time",
+        false,
+        []
+      ],
+      [
+        "drift",
+        false,
+        []
+      ]
+    ],
+    "shift": [
+      [
+        "character_fx",
+        false,
+        [
+          "warm",
+          "drive",
+          "fuzz",
+          "howl",
+          "swell",
+          "off"
+        ]
+      ],
+      [
+        "movement_fx",
+        false,
+        [
+          "vibe",
+          "twin",
+          "swirl",
+          "trem",
+          "pitch",
+          "off"
+        ]
+      ],
+      [
+        "diffuse_fx",
+        false,
+        [
+          "cloud",
+          "dusk",
+          "tape",
+          "slice",
+          "back",
+          "off"
+        ]
+      ],
+      [
+        "texture_fx",
+        false,
+        [
+          "tilt",
+          "low",
+          "high",
+          "press",
+          "cass",
+          "worn",
+          "radio",
+          "off"
+        ]
+      ]
+    ]
   }
 }

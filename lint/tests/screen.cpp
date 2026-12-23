@@ -63,7 +63,7 @@ void settle(const int* values, const unsigned* choices, unsigned shift, int fram
     std::memset(&frame, 0, sizeof(frame));
     std::memset(&state, 0, sizeof(state));
     lint::display_reset(state);
-    for (int k = 0; k < frames; ++k) lint::display(state, input, frame);
+    for (int k = 0; k < frames; ++k) lint::display(state, opxy::EffectScreenInput{input, false, {}, {}, {}}, frame);
 }
 }
 
@@ -126,7 +126,7 @@ int main() {
                 unsigned total = 0, peak = 0;
                 for (int k = 0; k < 600; ++k) {
                     std::memcpy(&last, &frame, sizeof(frame));
-                    lint::display(state, input, frame);
+                    lint::display(state, opxy::EffectScreenInput{input, false, {}, {}, {}}, frame);
                     const unsigned n = changed();
                     total += n;
                     if (n > peak) peak = n;
@@ -141,7 +141,7 @@ int main() {
     unsigned rest_total = 0, rest_peak = 0;
     for (int k = 0; k < 600; ++k) {
         std::memcpy(&last, &frame, sizeof(frame));
-        lint::display(state, input_for(defaults, none, 0), frame);
+        lint::display(state, opxy::EffectScreenInput{input_for(defaults, none, 0), false, {}, {}, {}}, frame);
         const unsigned n = changed();
         rest_total += n;
         if (n > rest_peak) rest_peak = n;
@@ -150,7 +150,7 @@ int main() {
     const unsigned reordered[4] = {5, 0, 0, 0};
     settle(defaults, none, 0, 40);
     std::memcpy(&last, &frame, sizeof(frame));
-    lint::display(state, input_for(defaults, reordered, 0), frame);
+    lint::display(state, opxy::EffectScreenInput{input_for(defaults, reordered, 0), false, {}, {}, {}}, frame);
     const unsigned order_change = changed();
     std::printf("%u frames checked; %u nodes; churn at defaults: mean %.1f, peak %u; at the heaviest: mean %.1f, peak %u "
                 "nodes a frame; an order change %u at once\n", checked, lint::Frame::node_count, rest_total / 600.0, rest_peak,

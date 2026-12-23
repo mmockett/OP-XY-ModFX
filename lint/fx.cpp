@@ -1,6 +1,6 @@
 #include "core.h"
 #include "tables.h"
-#include <opxy/q31.hpp>
+#include <opxy/math/Q31.hpp>
 
 // Lint: a 1970s effects box on a send, after Finegear's Dust Collector. Two
 // tape saturations, a phaser, a PT2399-style echo and a three-spring reverb,

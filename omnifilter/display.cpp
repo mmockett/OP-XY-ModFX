@@ -69,14 +69,14 @@ inline void seams(Frame::path_type& path, i32 cutoff, i32 resonance, u32 first) 
 // A ring's mark, round from its index at the ring's right by a control's share of half a turn.
 inline void mark(Frame& frame, u32 node, i32 radius, i32 centre_y, i32 control) {
     const Point at = project(polar(radius * unit, kMarkFrom + (kMarkSpan * control >> 15)));
-    place(frame, node, kCentreX * unit + at.x, centre_y * unit + at.y, unit, 0, keep);
+    place(frame, node, kCentreX * unit + at.x, centre_y * unit + at.y, unit, 0, Paint::keep);
 }
 
-inline void display(DisplayState& state, const Input& input, Frame& frame) {
+inline void display(DisplayState& state, const opxy::SynthScreenInput& input, Frame& frame) {
     // Each control as Q15, eased: a turn settles within about 0.15 s.
-    const i32 rate = input.reduced_motion || !state.ready ? unit : clamp(input.elapsed * 24, 0, unit);
+    const i32 rate = input.reducedMotion() || !state.ready ? unit : clamp(input.elapsed() * 24, 0, unit);
     for (u32 i = 0; i < 4; ++i) {
-        const i32 target = clamp(input.parameters[i], 0, 0x7fffffff) >> 16;
+        const i32 target = clamp(input.position(i), 0, 0x7fffffff) >> 16;
         const i32 step = (target - state.shown[i]) * rate >> 10;
         state.shown[i] = step ? state.shown[i] + step : target;
     }
@@ -94,7 +94,7 @@ inline void display(DisplayState& state, const Input& input, Frame& frame) {
         frame.paths[p].key = key;
         seams(frame.paths[p], cutoff, resonance, p - 1);
     }
-    for (u32 i = 0; i < 3; ++i) place(frame, i, kCentreX * unit, kPlateY * unit, unit, i ? 1 : 0, stroke);
+    for (u32 i = 0; i < 3; ++i) place(frame, i, kCentreX * unit, kPlateY * unit, unit, i ? 1 : 0, Paint::stroke);
     mark(frame, kScaleMarkNode, kScaleMark, kScaleY, state.shown[3]);
     mark(frame, kFocusMarkNode, kFocusMark, kFocusY, state.shown[2]);
 }

@@ -60,7 +60,7 @@ void settle(const int* values) {
     const opxy::draw::Input input = input_for(values);
     std::memset(&frame, 0, sizeof(frame));
     omnifilter::display_reset(state);
-    omnifilter::display(state, input, frame);
+    omnifilter::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
 }
 }
 
@@ -107,7 +107,7 @@ int main() {
         const opxy::draw::Input input = input_for(values);
         for (int k = 0; k < 60; ++k) {
             std::memcpy(&last, &frame, sizeof(frame));
-            omnifilter::display(state, input, frame);
+            omnifilter::display(state, opxy::SynthScreenInput{input, false, {}, {}, {}}, frame);
             if (!frame_ok()) ok = false;
             const unsigned n = changed();
             if (n > peaks[control]) peaks[control] = n;
@@ -116,7 +116,7 @@ int main() {
     // An untouched screen is still.
     settle(base);
     std::memcpy(&last, &frame, sizeof(frame));
-    omnifilter::display(state, input_for(base), frame);
+    omnifilter::display(state, opxy::SynthScreenInput{input_for(base), false, {}, {}, {}}, frame);
     const unsigned idle = changed();
     std::printf("%u frames checked; %u nodes; changed a frame while turning: cutoff %u, reso %u, attack %u, release %u, "
                 "all four %u; at rest %u\n", checked, omnifilter::Frame::node_count, peaks[0], peaks[1], peaks[2], peaks[3],

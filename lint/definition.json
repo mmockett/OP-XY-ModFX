@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "id": "lint",
   "name": "Lint",
   "press": "page",
@@ -13,7 +13,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 0,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "phase",
@@ -24,7 +26,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 1,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "echo",
@@ -35,7 +39,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 2,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "spring",
@@ -46,7 +52,9 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent"
+      "slot": 3,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "tape2",
@@ -57,8 +65,10 @@
         "minimum": 0,
         "maximum": 1
       },
-      "display": "percent",
-      "control": 0
+      "control": 0,
+      "slot": 4,
+      "unit": "none",
+      "caption": "stock00to99"
     },
     {
       "id": "rate",
@@ -69,8 +79,11 @@
         "minimum": 0.17,
         "maximum": 7.5
       },
-      "display": "ratio",
-      "control": 1
+      "control": 1,
+      "slot": 5,
+      "unit": "ratio",
+      "caption": "valueWithUnit",
+      "precision": 1
     },
     {
       "id": "time",
@@ -81,8 +94,10 @@
         "minimum": 3,
         "maximum": 650
       },
-      "display": "duration",
-      "control": 2
+      "control": 2,
+      "slot": 6,
+      "unit": "ms",
+      "caption": "valueWithUnit"
     },
     {
       "id": "tone",
@@ -93,8 +108,11 @@
         "minimum": -1,
         "maximum": 1
       },
-      "display": "bipolar",
-      "control": 3
+      "control": 3,
+      "slot": 7,
+      "unit": "percent",
+      "caption": "valueWithUnit",
+      "sign": "always"
     }
   ],
   "shift": [
@@ -105,15 +123,35 @@
       "mapping": {
         "kind": "enum",
         "labels": [
-          "DPES",
-          "DEPS",
-          "PDES",
-          "DSPE",
-          "SDEP",
-          "EDPS"
+          {
+            "id": "dpes",
+            "label": "DPES"
+          },
+          {
+            "id": "deps",
+            "label": "DEPS"
+          },
+          {
+            "id": "pdes",
+            "label": "PDES"
+          },
+          {
+            "id": "dspe",
+            "label": "DSPE"
+          },
+          {
+            "id": "sdep",
+            "label": "SDEP"
+          },
+          {
+            "id": "edps",
+            "label": "EDPS"
+          }
         ]
       },
-      "display": "enum"
+      "slot": 0,
+      "unit": "none",
+      "caption": "enumLabel"
     },
     {
       "id": "shape",
@@ -122,12 +160,23 @@
       "mapping": {
         "kind": "enum",
         "labels": [
-          "sine",
-          "tri",
-          "sqr"
+          {
+            "id": "sine",
+            "label": "sine"
+          },
+          {
+            "id": "tri",
+            "label": "tri"
+          },
+          {
+            "id": "sqr",
+            "label": "sqr"
+          }
         ]
       },
-      "display": "enum"
+      "slot": 1,
+      "unit": "none",
+      "caption": "enumLabel"
     },
     {
       "id": "loop",
@@ -136,13 +185,27 @@
       "mapping": {
         "kind": "enum",
         "labels": [
-          "off",
-          "tape",
-          "phase",
-          "tank"
+          {
+            "id": "off",
+            "label": "off"
+          },
+          {
+            "id": "tape",
+            "label": "tape"
+          },
+          {
+            "id": "phase",
+            "label": "phase"
+          },
+          {
+            "id": "tank",
+            "label": "tank"
+          }
         ]
       },
-      "display": "enum"
+      "slot": 2,
+      "unit": "none",
+      "caption": "enumLabel"
     },
     {
       "id": "wobble",
@@ -151,13 +214,27 @@
       "mapping": {
         "kind": "enum",
         "labels": [
-          "off",
-          "time",
-          "tank",
-          "phase"
+          {
+            "id": "off",
+            "label": "off"
+          },
+          {
+            "id": "time",
+            "label": "time"
+          },
+          {
+            "id": "tank",
+            "label": "tank"
+          },
+          {
+            "id": "phase",
+            "label": "phase"
+          }
         ]
       },
-      "display": "enum"
+      "slot": 3,
+      "unit": "none",
+      "caption": "enumLabel"
     }
   ],
   "presets": {
@@ -224,6 +301,101 @@
   },
   "resources": {
     "bufferBytes": 121584,
-    "display": {"stateBytes": 64, "stateAlignment": 4, "paths": 4, "points": 64, "nodes": 119, "texts": 24, "palette": 12}
+    "display": {
+      "stateBytes": 64,
+      "stateAlignment": 4,
+      "paths": 4,
+      "points": 64,
+      "nodes": 119,
+      "texts": 24,
+      "palette": 12
+    }
+  },
+  "savedOrder": {
+    "parameters": [
+      [
+        "dust",
+        false,
+        []
+      ],
+      [
+        "phase",
+        false,
+        []
+      ],
+      [
+        "echo",
+        false,
+        []
+      ],
+      [
+        "spring",
+        false,
+        []
+      ],
+      [
+        "tape2",
+        false,
+        []
+      ],
+      [
+        "rate",
+        false,
+        []
+      ],
+      [
+        "time",
+        false,
+        []
+      ],
+      [
+        "tone",
+        false,
+        []
+      ]
+    ],
+    "shift": [
+      [
+        "order",
+        false,
+        [
+          "dpes",
+          "deps",
+          "pdes",
+          "dspe",
+          "sdep",
+          "edps"
+        ]
+      ],
+      [
+        "shape",
+        false,
+        [
+          "sine",
+          "tri",
+          "sqr"
+        ]
+      ],
+      [
+        "loop",
+        false,
+        [
+          "off",
+          "tape",
+          "phase",
+          "tank"
+        ]
+      ],
+      [
+        "wobble",
+        false,
+        [
+          "off",
+          "time",
+          "tank",
+          "phase"
+        ]
+      ]
+    ]
   }
 }

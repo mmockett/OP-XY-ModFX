@@ -28,7 +28,8 @@ void run(const opxy::i32 (&controls)[4], opxy::i32 own, opxy::control::Overlay& 
     omnifilter::ControlState state;
     omnifilter::control_reset(state);
     overlay = {};
-    omnifilter::control(state, input, overlay);
+    opxy::track_control::Overlay edits{overlay, {true, false, false}};
+    omnifilter::control(state, opxy::track_control::Input{input}, edits);
 }
 }
 

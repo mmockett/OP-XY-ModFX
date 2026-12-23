@@ -1,5 +1,5 @@
 #pragma once
-#include <opxy/effect.hpp>
+#include <opxy/effect/Effect.hpp>
 
 namespace lint {
 // The buffer: the echo's line, then each spring's line and its chirp

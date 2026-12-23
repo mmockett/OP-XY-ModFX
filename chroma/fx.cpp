@@ -1,6 +1,7 @@
 #include "core.h"
+#include "controls.h"
 #include "tables.h"
-#include <opxy/q31.hpp>
+#include <opxy/math/Q31.hpp>
 
 // Chroma: a stereo console of four modules, after Hologram's Chroma Console.
 // Each module runs one of its effects, or none. The modules run in blocks,
@@ -14,16 +15,12 @@ const unsigned kN = opxy::block_frames;
 const i32 kMaximum = opxy::q31::maximum, kMinimum = -kMaximum - 1;
 const i32 kUnit = kMaximum, kHalf = 1073741824, kQuarter = 536870912;
 
-// The controls, then the shift row's four choices of effect.
-enum { kCharacterAmount, kMovementAmount, kDiffusionAmount, kTextureAmount, kTilt, kRate, kTime, kDrift };
-enum { kCharacterChoice = 8, kMovementChoice, kDiffusionChoice, kTextureChoice };
 enum Modules { kCharacter, kMovement, kDiffusion, kTexture };
 // A new project starts on each list's first choice: warm, vibe, cloud, tilt. Off comes last.
 enum { kWarm = 1, kDrive, kFuzz, kHowl, kSwell };
 enum { kVibe = 1, kTwin, kSwirl, kTrem, kPitch };
 enum { kCloud = 1, kDusk, kTape, kSlice, kBack };
 enum { kBalance = 1, kLowPass, kHighPass, kPress, kCass, kWorn, kRadio };
-const u32 kChoices[4] = {6, 6, 6, 8};
 const u32 kFrames[4] = {0, kMoveFrames, kDiffuseFrames, kTextureFrames};
 // Each module's line in the buffer, its index into Memory::write.
 enum { kMoveLine, kDiffuseLine, kTextureLine };
@@ -43,7 +40,10 @@ i32 add(i32 a, i32 b) { return opxy::q31::add(a, b); }  // saturating
 i32 sub(i32 a, i32 b) { return add(add(a, ~b), 1); }
 i32 mul(i32 a, i32 b) { return opxy::q31::multiply(a, b); }
 i32 control(i32 word) { return word < 0 ? 0 : word; }
-u32 choice(i32 word, u32 count) { return ((static_cast<u32>(control(word)) >> 16) * count) >> 15; }
+// The DSP uses one-based effect numbers and reserves zero for Off.
+template <class Choice> constexpr u32 effect_number(Choice selected) {
+    return selected == Choice::Off ? 0 : static_cast<u32>(selected) + 1;
+}
 
 // A gain up to 64, in Q12, and the input beyond which it saturates, found once
 // a block so no sample divides.
@@ -233,7 +233,7 @@ struct Box {
             const u32 free_delay = static_cast<u32>(curve(kFreeDelay, time));
             return free_delay < most ? free_delay : most;
         }
-        const u32 frames = 26460000u / bpm_x10 * opxy::division_sixteenths[opxy::division(time)] / 16;
+        const u32 frames = 26460000u / bpm_x10 * opxy::music::sixteenths(opxy::music::fromControl(time)) / 16;
         u32 delay = frames << 8;
         while (delay > most) delay >>= 1;
         return delay;
@@ -1346,13 +1346,14 @@ void process(State& state, opxy::Buffer buffer, const opxy::Transport& transport
     }
     Memory& m = *reinterpret_cast<Memory*>(buffer.words);
     i32* const lines = buffer.words + kMemoryWords;
+    const params::Values controls{parameters};
     const bool fresh = !state.ready;
     if (!state.ready) {
         for (u32 i = 0; i < kMemoryWords; ++i) buffer.words[i] = 0;
-        for (u32 i = 0; i < 8; ++i) state.smooth[i] = control(parameters[i]);
+        for (u32 i = 0; i < 8; ++i) state.smooth[i] = controls.normalized(static_cast<params::Id>(i)).toQ31();
         state.ready = 1;
     }
-    for (u32 i = 0; i < 8; ++i) state.smooth[i] += (control(parameters[i]) - state.smooth[i]) >> 2;
+    for (u32 i = 0; i < 8; ++i) state.smooth[i] += (controls.normalized(static_cast<params::Id>(i)).toQ31() - state.smooth[i]) >> 2;
 
     // The box works at one level whatever the send's: the input is lifted so its
     // loudest so far sits near -12 dBFS, and the output lowered as much. It only
@@ -1379,10 +1380,10 @@ void process(State& state, opxy::Buffer buffer, const opxy::Transport& transport
     }
 
     Box box{state, m, {lines, lines + kMoveFrames, lines + kMoveFrames + kDiffuseFrames}, left, right, state.smooth, transport.bpm_x10, false};
-    for (u32 k = 0; k < 4; ++k) {
-        const u32 picked = choice(parameters[kCharacterChoice + k], kChoices[k]);
-        box.run(k, picked + 1 == kChoices[k] ? 0 : picked + 1);
-    }
+    box.run(kCharacter, effect_number(controls.characterFx()));
+    box.run(kMovement, effect_number(controls.movementFx()));
+    box.run(kDiffusion, effect_number(controls.diffuseFx()));
+    box.run(kTexture, effect_number(controls.textureFx()));
 
     // Out through a soft limit, and held within half scale.
     for (unsigned i = 0; i < kN; ++i) {

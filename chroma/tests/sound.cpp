@@ -45,6 +45,26 @@ Result run(std::vector<opxy::i32>& memory, const opxy::i32* words, unsigned bloc
 int main() {
     std::vector<opxy::i32> memory(chroma::kBufferWords, 0x5a5a5a5a);  // stock never clears it
     bool ok = true;
+    // Check both ends of every upper-15-bit bucket against the v1 selector.
+    for (unsigned bucket = 0; bucket < 32768; ++bucket) {
+        for (unsigned tail = 0; tail <= 65535; tail += 65535) {
+            opxy::i32 words[12] = {};
+            for (unsigned j = 8; j < 12; ++j) words[j] = static_cast<opxy::i32>((bucket << 16) | tail);
+            const chroma::params::Values controls{words};
+            const unsigned actual[] = {
+                chroma::effect_number(controls.characterFx()), chroma::effect_number(controls.movementFx()),
+                chroma::effect_number(controls.diffuseFx()), chroma::effect_number(controls.textureFx())
+            };
+            for (unsigned j = 0; j < 4; ++j) {
+                const unsigned count = j == 3 ? 8 : 6;
+                const unsigned choice = (bucket * count) >> 15;
+                if (actual[j] != (choice + 1 == count ? 0 : choice + 1)) {
+                    std::printf("FAIL effect selection changed for module %u in bucket %u.\n", j, bucket);
+                    return 1;
+                }
+            }
+        }
+    }
     // Nothing clears a line, so nothing left in the buffer may reach the output:
     // over zeros, 0x5a5a5a5a and noise, the same notes come out the same, through
     // a crescendo that drops the working level again and again, with every

@@ -2,6 +2,7 @@
 // 7.745% on the device, so the ratio stands in for a device figure until one is
 // measured. bench <repeats>
 #include "../fx.cpp"
+#include <opxy_generated/chroma/parameters.hpp>
 #include "../../lint/fx.cpp"
 #include <chrono>
 #include <cstdio>
@@ -61,15 +62,35 @@ int main(int argc, char** argv) {
         const double t = lint_time(blocks);
         if (t < lint_best) lint_best = t;
     }
-    struct Case { const char* name; unsigned a, b, c, d; } cases[] = {
-        {"all off", 5, 5, 5, 7},
-        {"warm", 0, 5, 5, 7}, {"drive", 1, 5, 5, 7}, {"fuzz", 2, 5, 5, 7}, {"howl", 3, 5, 5, 7}, {"swell", 4, 5, 5, 7},
-        {"vibe", 5, 0, 5, 7}, {"twin", 5, 1, 5, 7}, {"swirl", 5, 2, 5, 7}, {"trem", 5, 3, 5, 7}, {"pitch", 5, 4, 5, 7},
-        {"cloud", 5, 5, 0, 7}, {"dusk", 5, 5, 1, 7}, {"tape", 5, 5, 2, 7}, {"slice", 5, 5, 3, 7}, {"back", 5, 5, 4, 7},
-        {"tilt", 5, 5, 5, 0}, {"low", 5, 5, 5, 1}, {"press", 5, 5, 5, 3}, {"cass", 5, 5, 5, 4}, {"worn", 5, 5, 5, 5}, {"radio", 5, 5, 5, 6},
-        {"the default: warm vibe cloud tilt", 0, 0, 0, 0},
-        {"fuzz swirl cloud cass", 2, 2, 0, 4}, {"howl swirl cloud cass", 3, 2, 0, 4}, {"drive swirl cloud cass", 1, 2, 0, 4},
-        {"howl pitch cloud cass", 3, 4, 0, 4}, {"howl pitch back cass", 3, 4, 4, 4},
+    struct Case { unsigned a, b, c, d; } cases[] = {
+        {5, 5, 5, 7},
+        {0, 5, 5, 7},
+        {1, 5, 5, 7},
+        {2, 5, 5, 7},
+        {3, 5, 5, 7},
+        {4, 5, 5, 7},
+        {5, 0, 5, 7},
+        {5, 1, 5, 7},
+        {5, 2, 5, 7},
+        {5, 3, 5, 7},
+        {5, 4, 5, 7},
+        {5, 5, 0, 7},
+        {5, 5, 1, 7},
+        {5, 5, 2, 7},
+        {5, 5, 3, 7},
+        {5, 5, 4, 7},
+        {5, 5, 5, 0},
+        {5, 5, 5, 1},
+        {5, 5, 5, 3},
+        {5, 5, 5, 4},
+        {5, 5, 5, 5},
+        {5, 5, 5, 6},
+        {0, 0, 0, 0},
+        {2, 2, 0, 4},
+        {3, 2, 0, 4},
+        {1, 2, 0, 4},
+        {3, 4, 0, 4},
+        {3, 4, 4, 4},
     };
     std::printf("lint at its heaviest, 7.745%% on the device\n");
     for (const Case& k : cases) {
@@ -78,7 +99,12 @@ int main(int argc, char** argv) {
             const double t = chroma_time(blocks + 201, k.a, k.b, k.c, k.d, 0x7fffffff);
             if (t < best) best = t;
         }
-        std::printf("%-34s %5.2f x lint = about %5.2f%%\n", k.name, best / lint_best, best / lint_best * 7.745);
+        const auto& table = chroma::params::kTable;
+        using chroma::params::Id;
+        std::printf("%-8s %-8s %-8s %-8s %5.2f x lint = about %5.2f%%\n",
+                    table[Id::CharacterFx].choices[k.a], table[Id::MovementFx].choices[k.b],
+                    table[Id::DiffuseFx].choices[k.c], table[Id::TextureFx].choices[k.d],
+                    best / lint_best, best / lint_best * 7.745);
     }
     return 0;
 }

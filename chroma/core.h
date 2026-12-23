@@ -1,5 +1,5 @@
 #pragma once
-#include <opxy/effect.hpp>
+#include <opxy/effect/Effect.hpp>
 
 namespace chroma {
 // The buffer: Memory, then each module's line, whole frames of two 16-bit

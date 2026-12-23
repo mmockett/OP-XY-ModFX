@@ -21,16 +21,11 @@ using namespace opxy::draw;
 using namespace panel;
 
 namespace {
-enum { kCharacterAmount, kMovementAmount, kDiffusionAmount, kTextureAmount, kTilt, kRate, kTime, kDrift };
 // Each module's choices, in the shift row's order (definition.json).
 enum { kWarm, kDrive, kFuzz, kHowl, kSwell, kCharacterOff };
 enum { kVibe, kTwin, kSwirl, kTrem, kPitch, kMovementOff };
 enum { kCloud, kDusk, kTape, kSlice, kBack, kDiffusionOff };
 enum { kBalance, kLow, kHigh, kPress, kCass, kWorn, kRadio, kTextureOff };
-const char* const kCharacters[6] = {"warm", "drive", "fuzz", "howl", "swell", "off"};
-const char* const kMovements[6] = {"vibe", "twin", "swirl", "trem", "pitch", "off"};
-const char* const kDiffusions[6] = {"cloud", "dusk", "tape", "slice", "back", "off"};
-const char* const kTextures[8] = {"tilt", "low", "high", "press", "cass", "worn", "radio", "off"};
 // Each mote's pace and its height in the fan, Q10 of the fan's half width, signed.
 const i32 kMoteSpeed[8] = {31, 23, 37, 29, 19, 41, 27, 33};
 const i32 kMoteHeight[8] = {-520, 610, -180, 240, -780, 840, -360, 90};
@@ -141,21 +136,24 @@ void display_reset(DisplayState& state) {
     state.header.reset();
 }
 
-void display(DisplayState& state, const Input& input, Frame& frame) {
+void display(DisplayState& state, const opxy::EffectScreenInput& input, Frame& frame) {
     // Each control as Q15, eased: a turn settles within about 0.15 s.
-    const i32 ease = input.reduced_motion || !state.ready ? unit : clamp(input.elapsed * 24, 0, unit);
+    const i32 ease = input.reducedMotion() || !state.ready ? unit : clamp(input.elapsed() * 24, 0, unit);
     for (u32 i = 0; i < 8; ++i) {
-        const i32 target = clamp(input.slots[i], 0, 0x7fffffff) >> 16;
+        const i32 target = input.normalized(static_cast<params::Id>(i)).toQ31() >> 16;
         const i32 step = (target - state.shown[i]) * ease >> 10;
         state.shown[i] = step ? state.shown[i] + step : target;
     }
     const i32* v = state.shown;
-    const u32 character = input.choices[0] < 6 ? input.choices[0] : 0, movement = input.choices[1] < 6 ? input.choices[1] : 0;
-    const u32 diffusion = input.choices[2] < 6 ? input.choices[2] : 0, texture = input.choices[3] < 8 ? input.choices[3] : 0;
+    const auto selected = [&](u32 column) {
+        return input.choice(column) < kChoices[column] ? input.choice(column) : 0u;
+    };
+    const u32 character = selected(0), movement = selected(1);
+    const u32 diffusion = selected(2), texture = selected(3);
     // The swing, up to 4 Hz, as the eye won't follow more; the rays' waver at a slow, fixed pace.
-    if (!input.reduced_motion) {
+    if (!input.reducedMotion()) {
         const i32 hz = clamp(curve(kRateHz, v[kRate]), 0, 4 * 1024);
-        const u32 elapsed = static_cast<u32>(clamp(input.elapsed, 0, 102));
+        const u32 elapsed = static_cast<u32>(clamp(input.elapsed(), 0, 102));
         state.swing += static_cast<u32>(hz) * elapsed << 12;
         if (v[kDrift] > 328) state.waver += elapsed << 22;
         state.motes += (elapsed << 8) + (elapsed * static_cast<u32>(v[kDrift]) >> 5);
@@ -163,18 +161,25 @@ void display(DisplayState& state, const Input& input, Frame& frame) {
     state.ready = 1;
 
     // --- The header: each Amount titled by its effect; Rate and Time in the units they mean. ---
-    const char* titles[8] = {kCharacters[character], kMovements[movement], kDiffusions[diffusion], kTextures[texture], "tilt", "rate", "time", "drift"};
+    // Effect names change the titles. Shift replaces only the active row.
+    const auto& table = params::kTable;
+    const params::Values controls{input.slots().data()};
+    const char* titles[8];
     char values[8][header_capacity];
-    static const u32 kAmounts[5] = {kCharacterAmount, kMovementAmount, kDiffusionAmount, kTextureAmount, kDrift};
-    for (u32 i : kAmounts) header_amount(values[i], header_capacity, input.slots[i]);
-    signed_amount(values[kTilt], input.slots[kTilt]);
-    if (texture == kBalance) signed_amount(values[kTextureAmount], input.slots[kTextureAmount]);
-    const i32 rate = clamp(input.slots[kRate], 0, 0x7fffffff) >> 16, time = clamp(input.slots[kTime], 0, 0x7fffffff) >> 16;
+    for (u32 i = 0; i < 4; ++i) {
+        titles[i] = table[table.kMainCount + i].choices[selected(i)];
+        titles[i + 4] = table[i + 4].label;
+    }
+    for (u32 i = 0; i < table.kMainCount; ++i)
+        opxy::parameters::caption(table[i], input.slots()[i], values[i], header_capacity);
+    signed_amount(values[kTilt], controls.tilt().toQ31());
+    if (texture == kBalance) signed_amount(values[kTextureAmount], controls.texture().toQ31());
+    const i32 rate = controls.rate().toQ31() >> 16, time = controls.time().toQ31() >> 16;
     if (movement == kTwin) {
         titles[kRate] = "delay";
         length_caption(values[kRate], (curve(kTwinMs, rate) + 512) >> 10);
     } else if (movement == kPitch) {
-        titles[kRate] = "pitch";
+        titles[kRate] = titles[kMovementAmount];
         // -12..+12, as the effect's, with its flat centre.
         const i32 x = (rate - 16384) * 12 / 16384;
         if (x > 0) {
@@ -190,9 +195,8 @@ void display(DisplayState& state, const Input& input, Frame& frame) {
     }
     if (diffusion == kCloud) {
         titles[kTime] = "size";
-        header_amount(values[kTime], header_capacity, input.slots[kTime]);
     } else if (diffusion == kSlice) {
-        titles[kTime] = "slice";
+        titles[kTime] = titles[kDiffusionAmount];
         length_caption(values[kTime], curve(kSliceMs, time));
     } else if (diffusion == kBack) {
         titles[kTime] = "speed";
@@ -210,15 +214,14 @@ void display(DisplayState& state, const Input& input, Frame& frame) {
     if (texture == kTextureOff) copy(values[kTextureAmount], header_capacity, "-");
     u32 page = 0;
     for (u32 col = 0; col < 4; ++col)
-        if (input.shown[col] == col + 4) page = 1;
-    static const char* const kShiftTitles[4] = {"character", "movement", "diffuse", "texture"};
-    if (input.shift) {
-        char (*row)[header_capacity] = values + page * 4;
-        copy(row[0], header_capacity, kCharacters[character]);
-        copy(row[1], header_capacity, kMovements[movement]);
-        copy(row[2], header_capacity, kDiffusions[diffusion]);
-        copy(row[3], header_capacity, kTextures[texture]);
-        for (u32 i = 0; i < 4; ++i) titles[page * 4 + i] = kShiftTitles[i];
+        if (input.shown(col) == col + 4) page = 1;
+    if (input.isShiftHeld()) {
+        for (u32 i = 0; i < 4; ++i) {
+            const u32 slot = page * 4 + i;
+            copy(values[slot], header_capacity, titles[i]);
+            // The panel fits the full name. The saved descriptor abbreviates it.
+            titles[slot] = i == 0 ? "character" : table[table.kMainCount + i].label;
+        }
     }
     page_header(state.header, input, frame, titles, values, kNodeBars);
 
@@ -233,19 +236,19 @@ void display(DisplayState& state, const Input& input, Frame& frame) {
             // Flames grow from their base, the rest from the window's centre.
             const i32 scale = 512 + share(600, ca);
             const i32 y = k == kWarm ? px(kAxis) + px(9) : px(kAxis);
-            place(frame, n, px(kLampX), y, scale, 0, keep);
+            place(frame, n, px(kLampX), y, scale, 0, Paint::keep);
         }
     }
     const i32 card_angle = share(760, v[kTilt] - 16384) * 2;  // +-38 degrees, in tenths
     if (character == kCharacterOff) {
         hide(frame, kNodeCard);
     } else {
-        place(frame, kNodeCard, px(kCardX), px(kAxis), unit, 0, keep);
+        place(frame, kNodeCard, px(kCardX), px(kAxis), unit, 0, Paint::keep);
         turn(frame, kNodeCard, rotation(card_angle));
     }
     const i32 half_beam = 1536 + share(px(7), ca);
-    place(frame, kNodeBeamTop, 0, px(kAxis) - half_beam, unit, ca > 0 ? kBeamOn : kBeamOff, stroke);
-    place(frame, kNodeBeamBottom, 0, px(kAxis) + half_beam, unit, ca > 0 ? kBeamOn : kBeamOff, stroke);
+    place(frame, kNodeBeamTop, 0, px(kAxis) - half_beam, unit, ca > 0 ? kBeamOn : kBeamOff, Paint::stroke);
+    place(frame, kNodeBeamBottom, 0, px(kAxis) + half_beam, unit, ca > 0 ? kBeamOn : kBeamOff, Paint::stroke);
 
     // --- Movement: the prism, its stops and its metronome's weight. ---
     const i32 throw_angle = share(260, v[kMovementAmount]);  // tenths of a degree: up to 26 degrees
@@ -253,15 +256,15 @@ void display(DisplayState& state, const Input& input, Frame& frame) {
     i32 angle = swing_now;
     if (movement == kPitch) angle = share(250, v[kRate] - 16384) * 2;
     if (movement == kMovementOff || movement == kTrem) angle = 0;
-    place(frame, kNodePrism, px(kPrismX), px(kPrismY), unit, movement == kMovementOff ? kPrismOff : kPrismOn, stroke);
+    place(frame, kNodePrism, px(kPrismX), px(kPrismY), unit, movement == kMovementOff ? kPrismOff : kPrismOn, Paint::stroke);
     turn(frame, kNodePrism, rotation(angle));
     static const u32 kPrismParts[2] = {kNodePrismSide, kNodePrismGlint};
     for (u32 part : kPrismParts) {
-        place(frame, part, px(kPrismX), px(kPrismY), unit, 0, keep);
+        place(frame, part, px(kPrismX), px(kPrismY), unit, 0, Paint::keep);
         turn(frame, part, rotation(angle));
     }
     if (movement == kTwin) {
-        place(frame, kNodeGhost, px(kPrismX) + px(10) + share(px(18), v[kRate]), px(kPrismY), unit, 0, keep);
+        place(frame, kNodeGhost, px(kPrismX) + px(10) + share(px(18), v[kRate]), px(kPrismY), unit, 0, Paint::keep);
         turn(frame, kNodeGhost, rotation(-angle));
     } else {
         hide(frame, kNodeGhost);
@@ -269,7 +272,7 @@ void display(DisplayState& state, const Input& input, Frame& frame) {
     const i32 inners = movement == kSwirl ? 1 + (v[kMovementAmount] * 3 >> 15) : 0;
     for (i32 k = 0; k < 3; ++k) {
         if (k < inners) {
-            place(frame, kNodeInners + k, px(kPrismX), px(kPrismY), unit, 0, keep);
+            place(frame, kNodeInners + k, px(kPrismX), px(kPrismY), unit, 0, Paint::keep);
             turn(frame, kNodeInners + k, rotation(k % 2 ? -angle : angle));
         } else {
             hide(frame, kNodeInners + k);
@@ -278,7 +281,7 @@ void display(DisplayState& state, const Input& input, Frame& frame) {
     if (movement == kTrem) {
         // The shutter stands edge-on to the light, and swings across it as far as Amount lets it.
         const i32 across = share(v[kMovementAmount], (wave(state.swing) + 32767) >> 1);
-        place(frame, kNodeShutter, px(kPrismX) + px(48), px(kPrismY), unit, 0, keep);
+        place(frame, kNodeShutter, px(kPrismX) + px(48), px(kPrismY), unit, 0, Paint::keep);
         turn(frame, kNodeShutter, rotation(900 - share(900, across)));
     } else {
         hide(frame, kNodeShutter);
@@ -289,18 +292,18 @@ void display(DisplayState& state, const Input& input, Frame& frame) {
         hide(frame, kNodeStopB);
     } else {
         const i32 a0 = 2700 - throw_angle - 50, a1 = 2700 + throw_angle + 50;
-        place(frame, kNodeStopA, px(kPrismX) + 59 * sine(a0 + 900), px(kPrismY) + 59 * sine(a0), unit, 0, keep);
+        place(frame, kNodeStopA, px(kPrismX) + 59 * sine(a0 + 900), px(kPrismY) + 59 * sine(a0), unit, 0, Paint::keep);
         turn(frame, kNodeStopA, rotation(a0 - 2700));
-        place(frame, kNodeStopB, px(kPrismX) + 59 * sine(a1 + 900), px(kPrismY) + 59 * sine(a1), unit, 0, keep);
+        place(frame, kNodeStopB, px(kPrismX) + 59 * sine(a1 + 900), px(kPrismY) + 59 * sine(a1), unit, 0, Paint::keep);
         turn(frame, kNodeStopB, rotation(a1 - 2700));
     }
     // The weight sits low for slow, high for fast, against the stem's scale.
     if (movement == kMovementOff) hide(frame, kNodeBob);
-    else place(frame, kNodeBob, px(kPrismX), px(kBobLow) - share(px(kBobTravel), v[kRate]), unit, 0, keep);
+    else place(frame, kNodeBob, px(kPrismX), px(kBobLow) - share(px(kBobTravel), v[kRate]), unit, 0, Paint::keep);
 
     // --- Texture's screen, along the rail with Time. ---
     const i32 screen_x = px(kScreenNear) + (kScreenFar - kScreenNear) * (v[kTime] >> 5);  // Q10 pixels
-    for (u32 k = 0; k < kScreenParts; ++k) place(frame, kNodeScreen + k, screen_x, px(kPrismY), unit, 0, keep);
+    for (u32 k = 0; k < kScreenParts; ++k) place(frame, kNodeScreen + k, screen_x, px(kPrismY), unit, 0, Paint::keep);
     const i32 ta = v[kTextureAmount];
     // Blades: tilt closes one from above or the other from below, low and high one each, press both.
     bool blade_a = false, blade_b = false;
@@ -319,32 +322,32 @@ void display(DisplayState& state, const Input& input, Frame& frame) {
         a_y = b_y = share(px(44), ta);
     }
     const i32 screen_top = px(kPrismY - kScreenH + 6), screen_bottom = px(kPrismY + kScreenH - 13);
-    if (blade_a) place(frame, kNodeMaskA, screen_x, screen_top + a_y, unit, 0, keep);
+    if (blade_a) place(frame, kNodeMaskA, screen_x, screen_top + a_y, unit, 0, Paint::keep);
     else hide(frame, kNodeMaskA);
-    if (blade_b) place(frame, kNodeMaskB, screen_x, screen_bottom - b_y, unit, 0, keep);
+    if (blade_b) place(frame, kNodeMaskB, screen_x, screen_bottom - b_y, unit, 0, Paint::keep);
     else hide(frame, kNodeMaskB);
     // Cass: tape's lines; worn: cracks; radio: static. More of each with Amount, from none.
     const i32 lines = texture == kCass ? (ta * 7 + 16384) >> 15 : 0;
     for (i32 k = 0; k < 6; ++k) {
-        if (k < lines) place(frame, kNodeLines + k, screen_x, px(kPrismY - 46 + k * 18), unit, 0, keep);
+        if (k < lines) place(frame, kNodeLines + k, screen_x, px(kPrismY - 46 + k * 18), unit, 0, Paint::keep);
         else hide(frame, kNodeLines + k);
     }
     const i32 cracks = texture == kWorn ? (ta * 6 + 16384) >> 15 : 0;
     for (i32 k = 0; k < 5; ++k) {
-        if (k < cracks) place(frame, kNodeCracks + k, screen_x, px(kPrismY - 42 + k * 19), unit, 0, keep);
+        if (k < cracks) place(frame, kNodeCracks + k, screen_x, px(kPrismY - 42 + k * 19), unit, 0, Paint::keep);
         else hide(frame, kNodeCracks + k);
     }
     const i32 statics = texture == kRadio ? (ta * 13 + 16384) >> 15 : 0;
     static const i32 kDots[12][2] = {{8, -50}, {18, -33}, {6, -18}, {20, -8}, {11, 3}, {7, 16}, {19, 22}, {13, 35}, {5, 44}, {21, -44}, {14, -24}, {9, 52}};
     for (i32 k = 0; k < 12; ++k) {
-        if (k < statics) place(frame, kNodeStatics + k, screen_x + px(kDots[k][0] + 1), px(kPrismY + kDots[k][1]), unit, 0, keep);
+        if (k < statics) place(frame, kNodeStatics + k, screen_x + px(kDots[k][0] + 1), px(kPrismY + kDots[k][1]), unit, 0, Paint::keep);
         else hide(frame, kNodeStatics + k);
     }
 
     // The halo where the light lands: rings that open with Diffusion's Amount.
     const i32 halos = diffusion == kDiffusionOff ? 0 : 1 + (v[kDiffusionAmount] * 3 >> 15);
     for (i32 k = 0; k < 3; ++k) {
-        if (k < halos) place(frame, kNodeHalos + k, screen_x + px(13), px(kPrismY), 512 + share(400, v[kDiffusionAmount]) + k * 150, 0, keep);
+        if (k < halos) place(frame, kNodeHalos + k, screen_x + px(13), px(kPrismY), 512 + share(400, v[kDiffusionAmount]) + k * 150, 0, Paint::keep);
         else hide(frame, kNodeHalos + k);
     }
 
@@ -366,20 +369,20 @@ void display(DisplayState& state, const Input& input, Frame& frame) {
         const i32 x = from_x + ((length - px(12)) >> 10) * static_cast<i32>(along >> 6);
         const i32 fan = (px(8) + share(px(46), v[kDiffusionAmount])) * static_cast<i32>(along >> 6) >> 10;
         const i32 y = px(kPrismY) + (fan >> 10) * kMoteHeight[k] + (sine(static_cast<i32>(along * 36 >> 8) + k * 700) * 3);
-        place(frame, kNodeMotes + k, (x >> 10) * unit, (y >> 10) * unit, unit, k % 3 ? kMoteSoft : kMoteBright, stroke);
+        place(frame, kNodeMotes + k, (x >> 10) * unit, (y >> 10) * unit, unit, k % 3 ? kMoteSoft : kMoteBright, Paint::stroke);
     }
     const bool rays_off = diffusion == kDiffusionOff;
     if (rays_off) {
-        for (u32 k = 0; k < 4; ++k) place(frame, k, px(hidden_x), px(hidden_y), 2 * unit, 0, keep);
-        place(frame, kNodeStraight, px(kPrismX) + px(27), px(kPrismY), unit * (end - px(kPrismX) - px(27)) / px(240), 0, keep);
+        for (u32 k = 0; k < 4; ++k) place(frame, k, px(hidden_x), px(hidden_y), 2 * unit, 0, Paint::keep);
+        place(frame, kNodeStraight, px(kPrismX) + px(27), px(kPrismY), unit * (end - px(kPrismX) - px(27)) / px(240), 0, Paint::keep);
     } else {
         hide(frame, kNodeStraight);
         const i32 x = px(kPrismX) + (end - px(kPrismX)) / 2;
-        place(frame, kNodeRayUp, x, px(kPrismY), 2 * unit, kRayNear, stroke);
-        place(frame, kNodeRayDown, x, px(kPrismY), 2 * unit, kRayNear, stroke);
+        place(frame, kNodeRayUp, x, px(kPrismY), 2 * unit, kRayNear, Paint::stroke);
+        place(frame, kNodeRayDown, x, px(kPrismY), 2 * unit, kRayNear, Paint::stroke);
         const bool far_on = da > 3277;
-        place(frame, kNodeRayUpFar, far_on ? x : px(hidden_x), far_on ? px(kPrismY) : px(hidden_y), 2 * unit, kRayFar, stroke);
-        place(frame, kNodeRayDownFar, far_on ? x : px(hidden_x), far_on ? px(kPrismY) : px(hidden_y), 2 * unit, kRayFar, stroke);
+        place(frame, kNodeRayUpFar, far_on ? x : px(hidden_x), far_on ? px(kPrismY) : px(hidden_y), 2 * unit, kRayFar, Paint::stroke);
+        place(frame, kNodeRayDownFar, far_on ? x : px(hidden_x), far_on ? px(kPrismY) : px(hidden_y), 2 * unit, kRayFar, Paint::stroke);
     }
     // Hidden paths still need a key and points, or the frame isn't valid; hidden, they stay still.
     const i32 inner_reach = px(9) + share(px(18), da);
