@@ -1,0 +1,1 @@
+FX 15/16 > Shift + M1. Raise the send. Hold Shift to choose an effect in each column. Release Shift to set the four amounts. Press for the second row to adjust Tilt, Rate, Time and Drift.
